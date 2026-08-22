@@ -95,5 +95,6 @@ journalctl --user -u battery-notifier -f
 ```
 
 Roda direto desta pasta — depois de editar o código, `systemctl --user
-restart battery-notifier` já aplica. Pra desinstalar:
-`systemctl --user disable --now battery-notifier`.
+restart battery-notifier` já aplica. Pra desinstalar: `scripts/uninstall.sh`
+(para o serviço, desabilita e remove o unit — não mexe no código nem em
+`~/.config/battery-notifier/config.toml`).
