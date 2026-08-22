@@ -1,0 +1,13 @@
+# Configuração padrão do BatteryNotifier.
+# Uma cópia editável fica em ~/.config/battery-notifier/config.toml —
+# se existir, ela tem prioridade sobre este arquivo.
+
+[thresholds]
+# a partir de que porcentagem cada zona começa
+low_battery_percent = 20       # zona "aviso" com cadência mais curta
+critical_battery_percent = 10  # zona "urgência": alerta a cada 1% de queda
+
+[intervals]
+normal_seconds = 600   # 10 min — lembrete "rodando na bateria" (acima de 20%)
+low_seconds = 120       # 2 min — lembrete de bateria baixa (≤ 20%)
+# a zona crítica (≤ 10%) não usa intervalo: dispara a cada porcentagem que cai
