@@ -35,6 +35,7 @@ class Alert:
     zone: str  # "normal" | "low" | "critical"
     title: str
     message: str
+    meta: str  # legenda curta da cadência, pro rodapé do popup
     percentage: float
 
 
@@ -58,6 +59,7 @@ def _alert_for_zone(zone: str, percentage: float) -> Alert:
                 f"{percentage:.0f}% restantes, sem previsão de carregar. "
                 "Conecte o carregador quando puder."
             ),
+            meta="próximo aviso em 10 min",
             percentage=percentage,
         )
     if zone == ZONE_LOW:
@@ -66,6 +68,7 @@ def _alert_for_zone(zone: str, percentage: float) -> Alert:
             zone=zone,
             title=f"Bateria baixa — {percentage:.0f}%",
             message="Ainda na bateria. Considere conectar o carregador em breve.",
+            meta="próximo aviso em 2 min",
             percentage=percentage,
         )
     if zone == ZONE_CRITICAL:
@@ -74,6 +77,7 @@ def _alert_for_zone(zone: str, percentage: float) -> Alert:
             zone=zone,
             title=f"Bateria crítica — {percentage:.0f}%",
             message="O notebook pode desligar a qualquer momento. Conecte o carregador agora.",
+            meta="alerta a cada 1% de queda",
             percentage=percentage,
         )
     raise ValueError(f"zona sem alerta: {zone}")
