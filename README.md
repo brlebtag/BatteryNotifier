@@ -84,4 +84,16 @@ posicionamento absoluto de janela em Wayland nativo — ver
       (GTK3 + AppIndicator3 conversando por D-Bus com o processo principal)
       ou implementar `StatusNotifierItem` na mão via D-Bus puro. Fica pro
       backlog.
-- [ ] Fase 5 — autostart (`systemd --user`) e empacotamento
+- [x] Fase 5 — autostart via `systemd --user` (`scripts/install.sh`)
+
+## Instalar como serviço (autostart)
+
+```bash
+scripts/install.sh
+systemctl --user status battery-notifier
+journalctl --user -u battery-notifier -f
+```
+
+Roda direto desta pasta — depois de editar o código, `systemctl --user
+restart battery-notifier` já aplica. Pra desinstalar:
+`systemctl --user disable --now battery-notifier`.
