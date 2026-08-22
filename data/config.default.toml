@@ -11,3 +11,6 @@ critical_battery_percent = 10  # zona "urgência": alerta a cada 1% de queda
 normal_seconds = 600   # 10 min — lembrete "rodando na bateria" (acima de 20%)
 low_seconds = 120       # 2 min — lembrete de bateria baixa (≤ 20%)
 # a zona crítica (≤ 10%) não usa intervalo: dispara a cada porcentagem que cai
+
+[sound]
+enabled = true  # toca um som junto com o popup — útil com mais de um monitor

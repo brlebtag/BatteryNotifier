@@ -28,8 +28,10 @@ from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from battery_notifier.rules_engine import Alert  # noqa: E402
 from battery_notifier.x11_positioning import pin_to_top_right  # noqa: E402
+from battery_notifier import sound  # noqa: E402
 
 AUTO_DISMISS_MS = 8000  # só pro estilo "aviso" -- urgência fica até ser fechada
+CARD_WIDTH = 420  # monitor grande -> popup maior, senão fica ilegível de longe
 
 _STYLE = """
 window.popup-window {
@@ -37,46 +39,47 @@ window.popup-window {
 }
 .popup-card {
     background-color: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    border-radius: 14px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
 }
 .popup-stripe {
-    min-height: 4px;
-    border-radius: 12px 12px 0 0;
+    min-height: 5px;
+    border-radius: 14px 14px 0 0;
 }
 .popup-stripe.aviso { background-color: #b5620d; }
 .popup-stripe.urgencia { background-color: #c23b2f; }
 
 .popup-icon {
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 10px;
+    min-width: 56px;
+    min-height: 56px;
+    border-radius: 12px;
 }
 .popup-icon.aviso { background-color: #f6e3c7; }
 .popup-icon.urgencia { background-color: #fbdcd7; }
 
 .popup-title {
     font-weight: 700;
-    font-size: 12pt;
+    font-size: 17pt;
     color: #211d17;
 }
 .popup-text {
-    font-size: 10pt;
+    font-size: 13pt;
     color: #6f6555;
 }
 .popup-meta {
-    font-size: 9pt;
+    font-size: 11pt;
     color: #6f6555;
-    padding: 8px 4px 2px 4px;
+    padding: 10px 4px 2px 4px;
 }
 .popup-meta.urgencia { color: #c23b2f; }
 
 .popup-close {
-    min-width: 22px;
-    min-height: 22px;
+    min-width: 28px;
+    min-height: 28px;
     padding: 0;
     border-radius: 999px;
     color: #6f6555;
+    font-size: 12pt;
 }
 """
 
@@ -150,24 +153,24 @@ class PopupWindow(Gtk.ApplicationWindow):
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.add_css_class("popup-card")
-        outer.set_size_request(340, -1)
+        outer.set_size_request(CARD_WIDTH, -1)
 
         stripe = Gtk.Box()
         stripe.add_css_class("popup-stripe")
         stripe.add_css_class(alert.kind)
         outer.append(stripe)
 
-        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        body.set_margin_top(16)
-        body.set_margin_bottom(14)
-        body.set_margin_start(16)
-        body.set_margin_end(16)
+        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        body.set_margin_top(20)
+        body.set_margin_bottom(18)
+        body.set_margin_start(20)
+        body.set_margin_end(20)
 
         icon_area = Gtk.DrawingArea()
         icon_area.add_css_class("popup-icon")
         icon_area.add_css_class(alert.kind)
-        icon_area.set_content_width(44)
-        icon_area.set_content_height(44)
+        icon_area.set_content_width(56)
+        icon_area.set_content_height(56)
         icon_area.set_draw_func(_draw_icon, alert.kind)
         body.append(icon_area)
 
@@ -226,8 +229,9 @@ class PopupManager:
     """Mantém no máximo um popup visível por vez -- um alerta novo
     substitui o anterior. É essa a API que o Fase 4 vai chamar."""
 
-    def __init__(self, app: Gtk.Application) -> None:
+    def __init__(self, app: Gtk.Application, sound_enabled: bool = True) -> None:
         self._app = app
+        self._sound_enabled = sound_enabled
         self._current: Gtk.Window | None = None
 
     def show(self, alert: Alert) -> None:
@@ -235,6 +239,8 @@ class PopupManager:
             self._current.close()
         self._current = PopupWindow(self._app, alert, on_closed=self._forget)
         self._current.present()
+        if self._sound_enabled:
+            sound.play(alert.kind)
 
     def _forget(self) -> None:
         self._current = None
