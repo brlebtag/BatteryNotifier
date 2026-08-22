@@ -6,7 +6,7 @@ import unittest
 
 from battery_notifier.config import Config
 from battery_notifier.power_source import BatteryState
-from battery_notifier.rules_engine import RulesEngine, ZONE_CRITICAL, ZONE_LOW, ZONE_NORMAL
+from battery_notifier.rules_engine import RulesEngine, ZONE_CRITICAL, ZONE_LOW, ZONE_NORMAL, ZONE_AC
 
 
 class FakeClock:
@@ -32,22 +32,25 @@ def battery(percentage: float, on_battery: bool) -> BatteryState:
     )
 
 
-def make_engine(clock: FakeClock) -> RulesEngine:
+def make_engine(clock: FakeClock, success_grace_s: int = 120) -> RulesEngine:
     config = Config(
         low_battery_percent=20,
         critical_battery_percent=10,
         normal_interval_s=600,
         low_interval_s=120,
+        success_grace_s=success_grace_s,
     )
     return RulesEngine(config, now_fn=clock)
 
 
 class RulesEngineTest(unittest.TestCase):
     def test_no_alert_while_on_ac(self):
+        # dentro da folga do popup de sucesso (ver SuccessPopupTest) -- aqui
+        # o foco é só confirmar que nenhum alerta de zona de bateria dispara.
         clock = FakeClock()
-        engine = make_engine(clock)
+        engine = make_engine(clock, success_grace_s=120)
         self.assertIsNone(engine.tick(battery(100, on_battery=False)))
-        clock.advance(3600)
+        clock.advance(60)
         self.assertIsNone(engine.tick(battery(100, on_battery=False)))
 
     def test_unplug_fires_immediate_normal_alert(self):
@@ -136,6 +139,68 @@ class RulesEngineTest(unittest.TestCase):
         alert = engine.tick(battery(9, on_battery=True))
         self.assertIsNotNone(alert)
         self.assertEqual(alert.zone, ZONE_CRITICAL)
+
+
+class SuccessPopupTest(unittest.TestCase):
+    def test_plugging_in_after_battery_fires_success_immediately(self):
+        clock = FakeClock()
+        engine = make_engine(clock)
+        engine.tick(battery(50, on_battery=True))  # baseline: nasceu na bateria
+
+        alert = engine.tick(battery(51, on_battery=False))  # conectou o carregador
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert.kind, "sucesso")
+        self.assertEqual(alert.zone, ZONE_AC)
+
+    def test_success_does_not_repeat_while_staying_on_ac(self):
+        clock = FakeClock()
+        engine = make_engine(clock)
+        engine.tick(battery(50, on_battery=True))
+        engine.tick(battery(51, on_battery=False))  # dispara
+
+        clock.advance(3600)
+        self.assertIsNone(engine.tick(battery(80, on_battery=False)))
+
+    def test_unplug_then_replug_fires_success_again(self):
+        clock = FakeClock()
+        engine = make_engine(clock)
+        engine.tick(battery(50, on_battery=True))
+        self.assertIsNotNone(engine.tick(battery(51, on_battery=False)))  # 1ª conexão
+
+        engine.tick(battery(51, on_battery=True))  # desconecta de novo
+        alert = engine.tick(battery(52, on_battery=False))  # reconecta
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert.kind, "sucesso")
+
+    def test_startup_already_on_ac_fires_success_once_after_grace_period(self):
+        clock = FakeClock()
+        engine = make_engine(clock, success_grace_s=120)
+
+        # primeira leitura -- já nasce conectado, sem transição pra detectar
+        self.assertIsNone(engine.tick(battery(60, on_battery=False)))
+
+        clock.advance(119)
+        self.assertIsNone(engine.tick(battery(61, on_battery=False)))
+
+        clock.advance(1)  # total 120s
+        alert = engine.tick(battery(62, on_battery=False))
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert.kind, "sucesso")
+
+        # não repete depois disso
+        clock.advance(3600)
+        self.assertIsNone(engine.tick(battery(90, on_battery=False)))
+
+    def test_startup_already_on_battery_never_fires_success_until_plugged(self):
+        clock = FakeClock()
+        engine = make_engine(clock, success_grace_s=120)
+        engine.tick(battery(50, on_battery=True))  # baseline: já nasce na bateria
+
+        clock.advance(3600)
+        alert = engine.tick(battery(30, on_battery=True))
+        # pode disparar o lembrete normal de "rodando na bateria" (10 min já
+        # passaram), mas nunca o popup de sucesso -- não há tomada aqui.
+        self.assertTrue(alert is None or alert.kind != "sucesso")
 
 
 if __name__ == "__main__":

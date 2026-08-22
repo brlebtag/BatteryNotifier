@@ -83,6 +83,17 @@ def _alert_for_zone(zone: str, percentage: float) -> Alert:
     raise ValueError(f"zona sem alerta: {zone}")
 
 
+def _success_alert(percentage: float) -> Alert:
+    return Alert(
+        kind="sucesso",
+        zone=ZONE_AC,
+        title="Conectado à tomada",
+        message=f"{percentage:.0f}% e carregando normalmente.",
+        meta="",
+        percentage=percentage,
+    )
+
+
 class RulesEngine:
     def __init__(self, config: Config, now_fn: Callable[[], float] = time.monotonic) -> None:
         self._config = config
@@ -90,22 +101,56 @@ class RulesEngine:
         self._zone = ZONE_AC
         self._last_alert_at: Dict[str, float] = {}
         self._last_critical_pct: Optional[float] = None
+        # rastreiam o popup de sucesso (verde), independente das zonas de bateria
+        self._prev_on_battery: Optional[bool] = None
+        self._success_deadline: Optional[float] = None
 
     def tick(self, state: BatteryState) -> Optional[Alert]:
+        now = self._now_fn()
         zone = _zone_for(state, self._config)
 
         if zone == ZONE_AC:
+            success = self._check_success(state, now)
             self._reset()
             self._zone = ZONE_AC
-            return None
+            return success
 
-        now = self._now_fn()
+        # na bateria: zera o rastreio do popup de sucesso, pra alertar de
+        # novo na próxima vez que conectar o carregador.
+        self._prev_on_battery = True
+        self._success_deadline = None
+
         entered_new_zone = zone != self._zone
         self._zone = zone
 
         if zone == ZONE_CRITICAL:
             return self._tick_critical(state.percentage, entered_new_zone, now)
         return self._tick_timed(zone, state.percentage, entered_new_zone, now)
+
+    def _check_success(self, state: BatteryState, now: float) -> Optional[Alert]:
+        """Só é chamado quando o estado atual é "na tomada". Popup verde
+        "conectado à tomada": uma vez ao detectar a transição
+        bateria->tomada, ou uma vez após a folga de startup se o processo
+        já nasceu com o carregador conectado (sem transição pra detectar)."""
+        if self._prev_on_battery is None:
+            # primeira leitura desde que o motor subiu, e já na tomada --
+            # só agenda a folga, não dispara na hora.
+            self._prev_on_battery = False
+            self._success_deadline = now + self._config.success_grace_s
+            return None
+
+        transitioned_to_ac = self._prev_on_battery is True
+        self._prev_on_battery = False
+
+        if transitioned_to_ac:
+            self._success_deadline = None
+            return _success_alert(state.percentage)
+
+        if self._success_deadline is not None and now >= self._success_deadline:
+            self._success_deadline = None
+            return _success_alert(state.percentage)
+
+        return None
 
     def _tick_critical(self, percentage: float, entered_new_zone: bool, now: float) -> Optional[Alert]:
         if entered_new_zone or self._last_critical_pct is None or percentage < self._last_critical_pct:

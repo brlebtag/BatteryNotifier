@@ -48,6 +48,7 @@ window.popup-window {
 }
 .popup-stripe.aviso { background-color: #b5620d; }
 .popup-stripe.urgencia { background-color: #c23b2f; }
+.popup-stripe.sucesso { background-color: #2f7d4f; }
 
 .popup-icon {
     min-width: 56px;
@@ -56,6 +57,7 @@ window.popup-window {
 }
 .popup-icon.aviso { background-color: #f6e3c7; }
 .popup-icon.urgencia { background-color: #fbdcd7; }
+.popup-icon.sucesso { background-color: #d9efe0; }
 
 .popup-title {
     font-weight: 700;
@@ -72,6 +74,7 @@ window.popup-window {
     padding: 10px 4px 2px 4px;
 }
 .popup-meta.urgencia { color: #c23b2f; }
+.popup-meta.sucesso { color: #2f7d4f; }
 
 .popup-close {
     min-width: 28px;
@@ -100,10 +103,18 @@ def _ensure_css() -> None:
     _css_loaded = True
 
 
+_ICON_COLORS = {
+    "aviso": (0.71, 0.38, 0.05),
+    "urgencia": (0.76, 0.23, 0.18),
+    "sucesso": (0.18, 0.49, 0.31),
+}
+
+
 def _draw_icon(area, cr, w, h, kind: str) -> None:
-    """Desenha o ícone de bateria (com raio pro aviso, com alerta pra
-    urgência) num sistema de coordenadas 0..24, igual ao SVG do plano."""
-    color = (0.71, 0.38, 0.05) if kind == "aviso" else (0.76, 0.23, 0.18)
+    """Desenha o ícone de bateria (raio pro aviso, alerta pra urgência,
+    check pro sucesso) num sistema de coordenadas 0..24, igual ao SVG
+    do plano."""
+    color = _ICON_COLORS.get(kind, _ICON_COLORS["aviso"])
     cr.save()
     cr.scale(w / 24, h / 24)
     cr.set_line_width(1.6)
@@ -131,6 +142,11 @@ def _draw_icon(area, cr, w, h, kind: str) -> None:
         cr.line_to(6, 12.5)
         cr.line_to(8.5, 12.5)
         cr.line_to(7, 15.5)
+        cr.stroke()
+    elif kind == "sucesso":
+        cr.move_to(5.5, 12)
+        cr.line_to(8.5, 15)
+        cr.line_to(15, 8.5)
         cr.stroke()
     else:
         cr.move_to(7, 9.5)
@@ -209,7 +225,7 @@ class PopupWindow(Gtk.ApplicationWindow):
         self.connect("map", self._on_map)
         self.connect("close-request", self._on_close_request)
 
-        if alert.kind == "aviso":
+        if alert.kind != "urgencia":  # aviso e sucesso somem sozinhos; urgência não
             GLib.timeout_add(AUTO_DISMISS_MS, self._auto_dismiss)
 
     def _on_map(self, *_args) -> None:
@@ -272,10 +288,19 @@ def _demo() -> None:
             meta="alerta a cada 1% de queda",
             percentage=8,
         )
+        sucesso = Alert(
+            kind="sucesso",
+            zone="ac",
+            title="Conectado à tomada",
+            message="34% e carregando normalmente.",
+            meta="",
+            percentage=34,
+        )
 
         manager.show(aviso)
         GLib.timeout_add(4000, lambda: (manager.show(urgencia), False)[1])
-        GLib.timeout_add(9000, lambda: (app.quit(), False)[1])
+        GLib.timeout_add(9000, lambda: (manager.show(sucesso), False)[1])
+        GLib.timeout_add(14000, lambda: (app.quit(), False)[1])
 
     app.connect("activate", on_activate)
     app.run(None)

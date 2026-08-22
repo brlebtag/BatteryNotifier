@@ -14,3 +14,9 @@ low_seconds = 120       # 2 min — lembrete de bateria baixa (≤ 20%)
 
 [sound]
 enabled = true  # toca um som junto com o popup — útil com mais de um monitor
+
+[success]
+# popup verde "conectado à tomada": dispara uma vez ao plugar o carregador,
+# ou, se o Ubuntu já iniciar com ele conectado, uma vez depois dessa folga
+# (dá tempo da sessão gráfica terminar de subir antes de notificar).
+grace_seconds = 120

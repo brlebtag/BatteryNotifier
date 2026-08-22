@@ -16,11 +16,13 @@ import subprocess
 _EVENT_ID = {
     "aviso": "dialog-warning",
     "urgencia": "dialog-error",
+    "sucesso": "complete",
 }
 
 _FALLBACK_FILE = {
     "aviso": "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga",
     "urgencia": "/usr/share/sounds/freedesktop/stereo/dialog-error.oga",
+    "sucesso": "/usr/share/sounds/freedesktop/stereo/complete.oga",
 }
 
 _warned_no_player = False

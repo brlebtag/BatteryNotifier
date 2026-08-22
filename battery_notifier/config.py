@@ -17,18 +17,21 @@ class Config:
     normal_interval_s: int
     low_interval_s: int
     sound_enabled: bool = True
+    success_grace_s: int = 120
 
     @staticmethod
     def from_dict(data: dict) -> "Config":
         thresholds = data.get("thresholds", {})
         intervals = data.get("intervals", {})
         sound = data.get("sound", {})
+        success = data.get("success", {})
         return Config(
             low_battery_percent=float(thresholds.get("low_battery_percent", 20)),
             critical_battery_percent=float(thresholds.get("critical_battery_percent", 10)),
             normal_interval_s=int(intervals.get("normal_seconds", 600)),
             low_interval_s=int(intervals.get("low_seconds", 120)),
             sound_enabled=bool(sound.get("enabled", True)),
+            success_grace_s=int(success.get("grace_seconds", 120)),
         )
 
 
